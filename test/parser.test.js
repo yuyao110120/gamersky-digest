@@ -56,6 +56,34 @@ test('parseHomePage：77 条（6 头条 + 71 列表）、3 页、去重、URL �
   assert.ok(home.items.every((item) => !item.summary), '首页条目不应带 summary 字段');
 });
 
+test('parseHomePage：新版首页（home-news__* 结构）同样可解析', () => {
+  const home = parseHomePage(fixture('home-new.html'));
+  assert.equal(home.items.length, 76);
+  assert.deepEqual(home.meta, { featuredCount: 6, listPages: 3, total: 76 });
+
+  assert.equal(home.items.filter((item) => item.headline).length, 6);
+  assert.equal(home.items.filter((item) => item.page === 1).length, 24);
+  assert.equal(home.items.filter((item) => item.page === 2).length, 24);
+  assert.equal(home.items.filter((item) => item.page === 3).length, 22);
+
+  const urls = home.items.map((item) => item.url);
+  assert.equal(new Set(urls).size, urls.length);
+  assert.equal(urls.filter((url) => /[?&]toutiao\b/.test(url)).length, 0);
+  assert.equal(home.items[0].url, 'https://www.gamersky.com/hardware/202612/2282280.shtml');
+  assert.match(home.items[0].title, /摩尔线程新卡/);
+
+  const times = home.items.map((item) => item.timeText);
+  assert.ok(times.includes('00:08'));
+  assert.ok(times.includes('12-29'));
+
+  const byType = {};
+  home.items.forEach((item) => { byType[item.type] = (byType[item.type] || 0) + 1; });
+  assert.deepEqual(byType, { article: 70, community: 6 });
+  assert.ok(home.items.some((item) => item.type === 'community' && item.url.startsWith('https://club.gamersky.com/')));
+  // 标题属性里含未转义双引号时，必须取 textContent 而不是 title 属性
+  assert.ok(home.items.some((item) => item.title.indexOf('大批明星') === 0));
+});
+
 test('parseArticlePage：标题 / 元信息 / 正文 / 图片 / 视频', () => {
   const art = parseArticlePage(
     fixture('article-basic.html'),
